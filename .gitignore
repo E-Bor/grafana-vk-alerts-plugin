@@ -1,0 +1,31 @@
+# Build output and dependency caches
+/node_modules/
+/.build/
+/dist/
+/artifacts/
+*.tsbuildinfo
+*.test
+gpx_vkalerts_*
+/coverage/
+/coverage.out
+
+# Local configuration, credentials and signing keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/.aws/
+/.secrets/
+/.npmrc.local
+
+# Editor, OS and agent state
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+.serena/*
+!.serena/project.yml
+.codex/
+.serena/

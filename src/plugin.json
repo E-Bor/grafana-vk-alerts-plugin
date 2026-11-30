@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "app",
+  "id": "ebor-vkalerts-app",
+  "name": "VK Alerts",
+  "backend": true,
+  "executable": "gpx_vkalerts",
+  "includes": [
+    { "type": "page", "name": "VK Alerts", "path": "/a/ebor-vkalerts-app", "role": "Admin", "addToNav": true, "defaultNav": true }
+  ],
+  "info": {
+    "author": { "name": "VK Alerts contributors" },
+    "description": "Уведомления Grafana Alerting в диалоге ВКонтакте.",
+    "keywords": ["app", "alerting", "vk", "webhook"],
+    "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
+    "links": [{ "name": "Source", "url": "https://github.com/E-Bor/grafana-vk-alerts-plugin" }],
+    "version": "0.1.0",
+    "updated": "2026-11-30"
+  },
+  "dependencies": { "grafanaDependency": ">=12.4.0", "plugins": [] }
+}
