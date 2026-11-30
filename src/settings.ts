@@ -39,12 +39,12 @@ export async function saveSettings(api: string, pinned: boolean, jsonData: Setti
   await new Promise<void>((resolve) => setTimeout(resolve, 1100));
   const { data: current } = await get<AppPluginMeta<Settings>>(settingsUrl);
   if (!current.enabled || current.jsonData?.secretRevision !== secretRevision) {
-    throw new Error('Настройки изменились во время сохранения. Обновите страницу.');
+    throw new Error('The settings changed while you were saving. Reload the page.');
   }
   await post(settingsUrl, {
     enabled: true, pinned: current.pinned, jsonData: current.jsonData, secureJsonData: { secretRevision },
   });
   if (!(await applied(api, secretRevision))) {
-    throw new Error('Grafana ещё применяет настройки. Проверьте их и повторите сохранение.');
+    throw new Error('Grafana is still applying the settings. Review them and save again.');
   }
 }

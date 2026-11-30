@@ -6,11 +6,11 @@ When an alert rule fires or resolves, Grafana uses the Image Renderer to capture
 
 ## Connect image storage
 
-On a new installation, **Прикладывать фото к алёртам** (Attach photos to alerts) is on. With `provider = local`, leave **Адрес хранилища изображений** (Image storage URL) empty. VK Alerts appends `public/img/attachments/` to Grafana's root URL and shows the resulting address in the field. For `http://localhost:3000/`, the directory is `http://localhost:3000/public/img/attachments/`. For `https://example.org/grafana/`, it is `https://example.org/grafana/public/img/attachments/`.
+On a new installation, **Attach photos to alerts** is on. With `provider = local`, leave **Image storage URL** empty. VK Alerts appends `public/img/attachments/` to Grafana's root URL and shows the resulting address in the field. For `http://localhost:3000/`, the directory is `http://localhost:3000/public/img/attachments/`. For `https://example.org/grafana/`, it is `https://example.org/grafana/public/img/attachments/`.
 
-For external storage, find the URL of a published screenshot in `alerts[].imageURL` in the default webhook payload. You can also add a link to the contact point's message and trigger a new alert to see the URL in VK. Copy the directory prefix shared by screenshots for that alert. For example, if the file URL is `https://images.example.org/grafana/cpu.png?signature=example`, enter `https://images.example.org/grafana/` and click **Сохранить** (Save). [Screenshot link template](#include-a-screenshot-link-in-the-message)
+For external storage, find the URL of a published screenshot in `alerts[].imageURL` in the default webhook payload. You can also add a link to the contact point's message and trigger a new alert to see the URL in VK. Copy the directory prefix shared by screenshots for that alert. For example, if the file URL is `https://images.example.org/grafana/cpu.png?signature=example`, enter `https://images.example.org/grafana/` and click **Save**. [Screenshot link template](#include-a-screenshot-link-in-the-message)
 
-An upgrade keeps any directory you set manually. If you saved an empty field in version 0.2.0, photo attachments will be off after the upgrade. To use the automatic directory, turn on **Прикладывать фото к алёртам** (Attach photos to alerts) and click **Сохранить** (Save).
+An upgrade keeps any directory you set manually. If you saved an empty field in version 0.2.0, photo attachments will be off after the upgrade. To use the automatic directory, turn on **Attach photos to alerts** and click **Save**.
 
 Use an HTTPS directory on your server or in object storage. Local deployments can also use HTTP on `localhost` or on a loopback IP address. The plugin checks the scheme, host, port and directory. The download preserves signed URL query parameters. Redirects are disabled, and both the Grafana and VK tokens are kept out of the download request. The URL must work from the plugin server without a browser login.
 
@@ -37,7 +37,7 @@ Omit `jsonData.imageBaseUrl` or set it to `null` to use Grafana's automatic dire
 
 1. Place a PNG or JPEG up to 5 MiB in the configured directory.
 2. Open **Alerting → Contact points**, select your Webhook contact point and click **Test**. Choose **Custom** and add an annotation named `image_url`. Set its value to the full file URL, for example `https://images.example.org/grafana/cpu.png`.
-3. Click **Send test notification**. The VK conversation should receive one message with both the alert text and a photo attachment. You can use the same annotation in an alert rule. The plugin's **Отправить тестовый текст в VK** (Send a test text message to VK) button checks plain-text delivery.
+3. Click **Send test notification**. The VK conversation should receive one message with both the alert text and a photo attachment. You can use the same annotation in an alert rule. The plugin's **Send a test text message to VK** button checks plain-text delivery.
 
 ## Capture a panel screenshot automatically
 
@@ -66,7 +66,7 @@ With the local provider, Grafana serves the files at direct URLs. The Grafana pr
 
 ## Include a screenshot link in the message
 
-For text with a screenshot link, turn off **Прикладывать фото к алёртам** (Attach photos to alerts) and save the plugin settings. In the contact point, paste the template below into **Webhook → Message**. Leave **Custom Payload** empty and save the contact point. If you already have a custom message, add just the `range` loop to your template.
+For text with a screenshot link, turn off **Attach photos to alerts** and save the plugin settings. In the contact point, paste the template below into **Webhook → Message**. Leave **Custom Payload** empty and save the contact point. If you already have a custom message, add just the `range` loop to your template.
 
 ```gotemplate
 {{ range .Alerts -}}
@@ -80,7 +80,7 @@ The template adds a link for every alert that has a screenshot. Alerts without a
 
 ## If only the text arrives
 
-- If you expected a photo attachment, check **Прикладывать фото к алёртам** (Attach photos to alerts) and the image directory in VK Alerts.
+- If you expected a photo attachment, check **Attach photos to alerts** and the image directory in VK Alerts.
 - If automatic capture fails, first test delivery of an existing file with `image_url`. Then check the rule's panel link and Grafana's renderer logs. A published screenshot appears in `alerts[].imageURL` in the default webhook payload. [Grafana webhook fields](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/#alert)
 - If the webhook includes an image but VK shows only text, look for `VK screenshot skipped` in the plugin log. The reason tells you whether to check the directory, URL expiration, file format or size, or the VK API response. For permission errors in `photos.*`, check that the community token has both photo and messaging permissions. [VK Photos API methods](https://github.com/VKCOM/vk-api-schema/blob/master/photos/methods.json)
 - Each alert group gets at most **one photo**. The plugin checks alerts in order. For each alert it checks `imageURL` first, then `annotations.image_url`. It tries the first URL in the allowed directory once. If that upload fails, it still sends the alert text.

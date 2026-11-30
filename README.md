@@ -12,7 +12,7 @@ You'll need the conversation's `peer_id` as seen by the community. For direct me
 
 ### 2. Install VK Alerts from a ZIP file
 
-You'll need access to a self-hosted Grafana server running version 12.4 or later. Use an existing `ebor-vkalerts-app-0.3.1.zip` or run `make build` from the repository root. The command creates `artifacts/ebor-vkalerts-app-0.3.1.zip` with binaries for Linux on amd64 and arm64. [Build requirements](docs/development.md)
+You'll need access to a self-hosted Grafana server running version 12.4 or later. Use an existing `ebor-vkalerts-app-0.3.2.zip` or run `make build` from the repository root. The command creates `artifacts/ebor-vkalerts-app-0.3.2.zip` with binaries for Linux on amd64 and arm64. [Build requirements](docs/development.md)
 
 Follow the steps for your deployment. Both examples allow Grafana to load this unsigned plugin by its ID, `ebor-vkalerts-app`. If you already allow other unsigned plugins, append this ID to the comma-separated list.
 
@@ -22,7 +22,7 @@ Copy the ZIP to the directory containing `compose.yaml` on the Docker host. Unpa
 
 ```sh
 mkdir -p plugins
-unzip ebor-vkalerts-app-0.3.1.zip -d plugins
+unzip ebor-vkalerts-app-0.3.2.zip -d plugins
 ```
 
 Add the environment variable and bind mount to your existing Grafana service in `compose.yaml`. Keep the service's other settings and its data volume.
@@ -47,7 +47,7 @@ docker compose up -d grafana
 Copy the ZIP to the server and run this command from the directory containing the archive. If you set a custom `paths.plugins` in Grafana, use that destination directory.
 
 ```sh
-sudo unzip ebor-vkalerts-app-0.3.1.zip -d /var/lib/grafana/plugins
+sudo unzip ebor-vkalerts-app-0.3.2.zip -d /var/lib/grafana/plugins
 ```
 
 In `/etc/grafana/grafana.ini`, set the following option in the `[plugins]` section.
@@ -67,11 +67,11 @@ sudo systemctl restart grafana-server
 
 With the default plugin directory, Grafana should find `/var/lib/grafana/plugins/ebor-vkalerts-app/plugin.json`. [Installation and upgrades](docs/installation.md)
 
-As a Grafana organization administrator, open **Administration → Plugins and data → Plugins → VK Alerts**. Click **Enable** if Grafana prompts you. Open **Настройки** (Settings), enter the conversation ID, your VK community token and a random signing secret from your password manager. Save the settings and click **Отправить тестовый текст в VK** (Send a test text message to VK). The test message should appear in the conversation you selected.
+As a Grafana organization administrator, open **Administration → Plugins and data → Plugins → VK Alerts**. Click **Enable** if Grafana prompts you. Open **Settings**, enter the conversation ID, your VK community token and a random signing secret from your password manager. Save the settings and click **Send a test text message to VK**. The test message should appear in the conversation you selected.
 
 ### 3. Connect Grafana Alerting
 
-The plugin's **Настройки** (Settings) tab links to the relevant pages in your Grafana instance and shows the webhook field values. In the same Grafana organization, open **Administration → Users and access → Service accounts**. Create a service account with the **Viewer** role and generate a token for it. Go to **Alerting → Contact points** and add a contact point with the **Webhook** integration. Some Grafana versions put **Contact points** under **Notification configuration**.
+The plugin's **Settings** tab links to the relevant pages in your Grafana instance and shows the webhook field values. In the same Grafana organization, open **Administration → Users and access → Service accounts**. Create a service account with the **Viewer** role and generate a token for it. Go to **Alerting → Contact points** and add a contact point with the **Webhook** integration. Some Grafana versions put **Contact points** under **Notification configuration**.
 
 | Contact point field | Value |
 | --- | --- |
@@ -89,6 +89,6 @@ If the message doesn't arrive, look up the error code. [Troubleshoot delivery](d
 
 ### Attach a panel screenshot
 
-Link the alert rule to a panel and enable screenshot capture and publishing in Grafana. On a new installation, VK Alerts automatically uses Grafana's local screenshot directory. For external storage, enter the directory URL in the plugin settings. For text-only notifications, turn off **Прикладывать фото к алёртам** (Attach photos to alerts). [Set up and test screenshots](docs/images.md)
+Link the alert rule to a panel and enable screenshot capture and publishing in Grafana. On a new installation, VK Alerts automatically uses Grafana's local screenshot directory. For external storage, enter the directory URL in the plugin settings. For text-only notifications, turn off **Attach photos to alerts**. [Set up and test screenshots](docs/images.md)
 
 VK Alerts is available under the [MIT license](LICENSE).

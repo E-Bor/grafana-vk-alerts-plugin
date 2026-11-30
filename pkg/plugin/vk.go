@@ -79,17 +79,17 @@ func (v *vkClient) method(ctx context.Context, name string, form url.Values, res
 	form.Set("access_token", v.token)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, vkAPIBase+name, strings.NewReader(form.Encode()))
 	if err != nil {
-		return &vkFailure{message: "Не удалось создать запрос VK."}
+		return &vkFailure{message: "Could not create the VK API request."}
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := v.http.Do(req)
 	if err != nil {
-		return &vkFailure{message: "Нет ответа от VK API. Проверьте соединение с api.vk.com.", temporary: true}
+		return &vkFailure{message: "The VK API did not respond. Check the connection to api.vk.com.", temporary: true}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return &vkFailure{
-			message:    fmt.Sprintf("VK API вернул HTTP %d.", resp.StatusCode),
+			message:    fmt.Sprintf("The VK API returned HTTP %d.", resp.StatusCode),
 			temporary:  resp.StatusCode == 408 || resp.StatusCode == 429 || resp.StatusCode >= 500,
 			retryAfter: retryAfter(resp.Header.Get("Retry-After")),
 		}
@@ -102,13 +102,13 @@ func (v *vkClient) method(ctx context.Context, name string, form url.Values, res
 	}
 	body, err := readBounded(resp.Body, vkResponseLimit)
 	if err != nil || json.Unmarshal(body, &envelope) != nil {
-		return &vkFailure{message: "Не удалось прочитать ответ VK.", temporary: true}
+		return &vkFailure{message: "Could not read the VK API response.", temporary: true}
 	}
 	if envelope.Error != nil {
 		return vkAPIError(envelope.Error.Code)
 	}
 	if err := json.Unmarshal(envelope.Response, response); err != nil {
-		return &vkFailure{message: "VK API вернул неполный ответ.", temporary: true}
+		return &vkFailure{message: "The VK API returned an incomplete response.", temporary: true}
 	}
 	return nil
 }
@@ -125,7 +125,7 @@ func (v *vkClient) attempt(ctx context.Context, form url.Values) *vkFailure {
 	if failure := v.method(ctx, "messages.send", form, &receipts); failure != nil {
 		return failure
 	}
-	unconfirmed := &vkFailure{message: "VK не подтвердил доставку в настроенный диалог.", temporary: true}
+	unconfirmed := &vkFailure{message: "VK did not confirm delivery to the configured conversation.", temporary: true}
 	if len(receipts) != 1 || receipts[0].PeerID != v.peerID {
 		return unconfirmed
 	}
@@ -140,14 +140,14 @@ func (v *vkClient) attempt(ctx context.Context, form url.Values) *vkFailure {
 }
 
 func vkAPIError(code int) *vkFailure {
-	message := fmt.Sprintf("VK API вернул ошибку %d.", code)
+	message := fmt.Sprintf("The VK API returned error %d.", code)
 	switch code {
 	case 1, 6, 9, 10, 29:
 		return &vkFailure{message: message, temporary: true}
 	case 5, 7, 27:
-		message += " Проверьте токен сообщества и разрешение на отправку сообщений."
+		message += " Check the community access token and its Messages permission."
 	case 15, 900, 901, 902, 917:
-		message += " Проверьте peer_id и разрешение сообщества писать в этот диалог."
+		message += " Check the peer_id and whether the community can send messages to this conversation."
 	}
 	return &vkFailure{message: message, rejected: true}
 }

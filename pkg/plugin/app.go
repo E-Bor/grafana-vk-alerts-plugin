@@ -16,8 +16,8 @@ import (
 var (
 	_                  backend.CallResourceHandler = (*App)(nil)
 	_                  backend.CheckHealthHandler  = (*App)(nil)
-	errSettingsMissing                             = errors.New("Заполните настройки VK Alerts.")
-	errSecretsPending                              = errors.New("Grafana обновляет ключи доступа VK Alerts.")
+	errSettingsMissing                             = errors.New("Complete the VK Alerts settings.")
+	errSecretsPending                              = errors.New("Grafana is updating the VK Alerts credentials.")
 )
 
 const requestTimeout = 3 * time.Second
@@ -80,20 +80,20 @@ func (a *App) CheckHealth(_ context.Context, req *backend.CheckHealthRequest) (*
 		return result, nil
 	}
 	details, _ := json.Marshal(map[string]string{"revision": dest.revision})
-	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "Настройки заполнены.", JSONDetails: details}, nil
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "All required VK Alerts settings are present.", JSONDetails: details}, nil
 }
 
 func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
 	path := strings.TrimPrefix(req.Path, "/")
 	switch {
 	case path != "webhook" && path != "test":
-		return sender.Send(reply(http.StatusNotFound, "Ресурс не найден."))
+		return sender.Send(reply(http.StatusNotFound, "Resource not found."))
 	case req.Method != http.MethodPost:
-		resp := reply(http.StatusMethodNotAllowed, "Используйте POST.")
+		resp := reply(http.StatusMethodNotAllowed, "Use the POST method.")
 		resp.Headers["Allow"] = []string{"POST"}
 		return sender.Send(resp)
 	case path == "test" && (req.PluginContext.User == nil || req.PluginContext.User.Role != "Admin"):
-		return sender.Send(reply(http.StatusForbidden, "Для тестовой отправки нужны права администратора организации."))
+		return sender.Send(reply(http.StatusForbidden, "Only an organization administrator can send a test message."))
 	}
 	dest, err := a.destination(req.PluginContext)
 	if err != nil {
@@ -104,25 +104,25 @@ func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest
 	var id int32
 	if path == "webhook" {
 		if len(req.Body) > 1<<20 {
-			return sender.Send(reply(http.StatusRequestEntityTooLarge, "Уменьшите Max Alerts в настройках Webhook."))
+			return sender.Send(reply(http.StatusRequestEntityTooLarge, "Reduce Max Alerts in the webhook settings."))
 		}
 		digest, ok := verifySignature(req.GetHTTPHeaders(), req.Body, dest.hmacSecret, time.Now())
 		if !ok {
-			return sender.Send(reply(http.StatusForbidden, "Проверьте секрет HMAC, заголовок времени и часы Grafana."))
+			return sender.Send(reply(http.StatusForbidden, "Check the HMAC secret, the timestamp header and the Grafana server clock."))
 		}
 		var payload notification
 		if err := json.Unmarshal(req.Body, &payload); err != nil || !payload.valid() {
-			return sender.Send(reply(http.StatusBadRequest, "Ожидается стандартное уведомление Grafana со статусом firing или resolved."))
+			return sender.Send(reply(http.StatusBadRequest, "Use the default Grafana webhook payload with a firing or resolved status."))
 		}
 		if payload.OrgID != 0 && payload.OrgID != req.PluginContext.OrgID {
-			return sender.Send(reply(http.StatusForbidden, "Webhook и плагин должны принадлежать одной организации Grafana."))
+			return sender.Send(reply(http.StatusForbidden, "The webhook and plugin must belong to the same Grafana organization."))
 		}
 		message, id = payload.format(), randomID(digest)
 		attachment = a.screenshot(ctx, &dest, payload.Alerts, req.PluginContext.OrgID)
 	} else {
 		var seed [4]byte
 		rand.Read(seed[:])
-		message, id = "Тест VK Alerts. Grafana может отправлять сообщения в этот диалог.", randomID(seed[:])
+		message, id = "This is a test from VK Alerts. Grafana can send messages to this conversation.", randomID(seed[:])
 	}
 
 	if failure := dest.vk.send(ctx, message, id, attachment); failure != nil {
@@ -138,7 +138,7 @@ func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest
 		}
 		return sender.Send(resp)
 	}
-	return sender.Send(reply(http.StatusOK, "VK принял сообщение."))
+	return sender.Send(reply(http.StatusOK, "VK accepted the message."))
 }
 
 func reply(status int, message string) *backend.CallResourceResponse {

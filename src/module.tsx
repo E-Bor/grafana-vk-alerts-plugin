@@ -7,7 +7,7 @@ import type { Settings } from './settings';
 export const plugin = new AppPlugin<Settings>()
   .addConfigPage({
     id: 'configuration',
-    title: 'Настройки',
+    title: 'Settings',
     icon: 'cog',
     body: ({ plugin }) => <SettingsForm meta={plugin.meta} />,
   })

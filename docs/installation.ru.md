@@ -11,7 +11,7 @@
 1. Распакуйте архив в каталог из настройки Grafana `paths.plugins`. В стандартной пакетной установке путь к нему — `/var/lib/grafana/plugins`.
 
    ```sh
-   sudo unzip artifacts/ebor-vkalerts-app-0.3.1.zip -d /var/lib/grafana/plugins
+   sudo unzip artifacts/ebor-vkalerts-app-0.3.2.zip -d /var/lib/grafana/plugins
    ```
 
 2. Локальная сборка выпускает неподписанный архив. В секции `[plugins]` файла `/etc/grafana/grafana.ini` добавьте ID плагина к списку разрешённых. Если там уже есть другие ID, сохраните их через запятую.
@@ -57,4 +57,4 @@ printf '%s' "$vk_token" | curl -sS https://api.vk.com/method/messages.getConvers
 unset vk_token
 ```
 
-После выбора диалога откройте вкладку **Настройки** в VK Alerts. Рядом с URL Webhook указаны поля точки контакта. [Схема методов VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
+После выбора диалога откройте вкладку **Settings** в VK Alerts. Рядом с URL Webhook указаны поля точки контакта. [Схема методов VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)

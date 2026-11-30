@@ -9,7 +9,7 @@ make test
 make build
 ```
 
-`make test` type-checks TypeScript and runs the Go tests. `make build` installs the locked npm dependencies and builds the frontend module and backend executables. By default, one ZIP contains both **Linux amd64 and arm64** binaries. For version 0.3.1, the output is `artifacts/ebor-vkalerts-app-0.3.1.zip`. The archive has a single top-level directory named after the plugin ID. The packaging script stages the files in a temporary directory, sets executable permissions and tests the ZIP's integrity before replacing the previous archive. [Grafana plugin package format](https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin)
+`make test` type-checks TypeScript and runs the Go tests. `make build` installs the locked npm dependencies and builds the frontend module and backend executables. By default, one ZIP contains both **Linux amd64 and arm64** binaries. For version 0.3.2, the output is `artifacts/ebor-vkalerts-app-0.3.2.zip`. The archive has a single top-level directory named after the plugin ID. The packaging script stages the files in a temporary directory, sets executable permissions and tests the ZIP's integrity before replacing the previous archive. [Grafana plugin package format](https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin)
 
 To build for a different set of platforms, pass a space-separated list. It applies to this build and replaces the ZIP for the same version.
 

@@ -11,7 +11,7 @@ Grafana can enable and configure VK Alerts at startup. Supply the conversation I
 1. Unpack the archive into the directory specified by Grafana's `paths.plugins` setting. The default for a Linux package installation is `/var/lib/grafana/plugins`.
 
    ```sh
-   sudo unzip artifacts/ebor-vkalerts-app-0.3.1.zip -d /var/lib/grafana/plugins
+   sudo unzip artifacts/ebor-vkalerts-app-0.3.2.zip -d /var/lib/grafana/plugins
    ```
 
 2. Local builds produce an unsigned plugin. In the `[plugins]` section of `/etc/grafana/grafana.ini`, add the plugin ID to the list of allowed unsigned plugins. Keep any existing IDs in the comma-separated list.
@@ -57,4 +57,4 @@ printf '%s' "$vk_token" | curl -sS https://api.vk.com/method/messages.getConvers
 unset vk_token
 ```
 
-After choosing a conversation, open **Настройки** (Settings) in VK Alerts. The contact point fields appear next to the webhook URL. [VK Messages API methods](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
+After choosing a conversation, open **Settings** in VK Alerts. The contact point fields appear next to the webhook URL. [VK Messages API methods](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
