@@ -1,20 +1,22 @@
-# Изображения в уведомлениях VK
+# Images in VK notifications
 
-Скриншот панели создаёт Grafana через Image Renderer при срабатывании или восстановлении правила. Grafana публикует файл и передаёт его URL в стандартном Webhook. Для фотографии внутри сообщения VK Alerts скачивает готовый файл и загружает его в VK. Для ссылки в тексте достаточно шаблона точки контакта. [Скриншоты в Grafana Alerting](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/template-notifications/images-in-notifications/)
+**English** · [Russian](images.ru.md)
 
-## Подключение хранилища
+When an alert rule fires or resolves, Grafana uses the Image Renderer to capture the panel. Grafana publishes the file and includes its URL in the default webhook payload. To attach a photo to the VK message, VK Alerts downloads that file and uploads it to VK. To include a link in the message text, use a contact point template. [Images in Grafana Alerting notifications](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/template-notifications/images-in-notifications/)
 
-На новой установке **Прикладывать фото к алёртам** включено. При `provider = local` оставьте **Адрес хранилища изображений** пустым. VK Alerts берёт корневой URL у Grafana и добавляет `public/img/attachments/`. Получившийся адрес виден в поле. Например, для `http://localhost:3000/` это `http://localhost:3000/public/img/attachments/`, а для `https://example.org/grafana/` каталог начинается с `https://example.org/grafana/public/img/attachments/`.
+## Connect image storage
 
-Для внешнего хранилища возьмите ссылку на готовый снимок. Она приходит в поле `alerts[].imageURL` стандартного Webhook. Чтобы увидеть её в сообщении VK, можно использовать [шаблон точки контакта](#ссылка-на-снимок-в-тексте) и вызвать новое срабатывание. Используйте общий каталог, в котором хранилище публикует снимки этого алёрта. Например, для `https://images.example.org/grafana/cpu.png?signature=example` укажите `https://images.example.org/grafana/` и нажмите **Сохранить**.
+On a new installation, **Прикладывать фото к алёртам** (Attach photos to alerts) is on. With `provider = local`, leave **Адрес хранилища изображений** (Image storage URL) empty. VK Alerts appends `public/img/attachments/` to Grafana's root URL and shows the resulting address in the field. For `http://localhost:3000/`, the directory is `http://localhost:3000/public/img/attachments/`. For `https://example.org/grafana/`, it is `https://example.org/grafana/public/img/attachments/`.
 
-При обновлении сохраняется выбранный вручную каталог. Если в версии 0.2.0 вы сохранили пустое поле, переключатель будет выключен. Чтобы перейти на автоматический каталог, включите **Прикладывать фото к алёртам** и нажмите **Сохранить**.
+For external storage, find the URL of a published screenshot in `alerts[].imageURL` in the default webhook payload. You can also add a link to the contact point's message and trigger a new alert to see the URL in VK. Copy the directory prefix shared by screenshots for that alert. For example, if the file URL is `https://images.example.org/grafana/cpu.png?signature=example`, enter `https://images.example.org/grafana/` and click **Сохранить** (Save). [Screenshot link template](#include-a-screenshot-link-in-the-message)
 
-Подходит HTTPS-каталог на вашем сервере или в объектном хранилище. Для локальной установки также поддерживается HTTP на `localhost` и на петлевых IP-адресах. Плагин сверяет схему, имя хоста, порт и каталог. Он скачивает файл по прямой ссылке, включая параметры временной подписанной ссылки. Перенаправления отключены. Токены Grafana и VK при скачивании не передаются. Ссылка должна работать с сервера плагина без входа в браузере.
+An upgrade keeps any directory you set manually. If you saved an empty field in version 0.2.0, photo attachments will be off after the upgrade. To use the automatic directory, turn on **Прикладывать фото к алёртам** (Attach photos to alerts) and click **Сохранить** (Save).
 
-## Настройки при запуске
+Use an HTTPS directory on your server or in object storage. Local deployments can also use HTTP on `localhost` or on a loopback IP address. The plugin checks the scheme, host, port and directory. The download preserves signed URL query parameters. Redirects are disabled, and both the Grafana and VK tokens are kept out of the download request. The URL must work from the plugin server without a browser login.
 
-Grafana может применить настройки организации из YAML при старте. После установки плагина положите файл `vk-alerts.yaml` в каталог `provisioning/plugins` (в стандартном Docker-образе это `/etc/grafana/provisioning/plugins`). Передайте контейнеру переменные из примера со своими значениями. [Provisioning приложений Grafana](https://grafana.com/docs/grafana/latest/administration/provisioning/#plugins)
+## Startup configuration
+
+Grafana can apply organization settings from a YAML file at startup. After installing the plugin, place `vk-alerts.yaml` in `provisioning/plugins` (`/etc/grafana/provisioning/plugins` in the standard Docker image). Set the environment variables in the example on the Grafana container. [Grafana app provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/#plugins)
 
 ```yaml
 apiVersion: 1
@@ -29,24 +31,24 @@ apps:
       hmacSecret: "$VK_HMAC_SECRET"
 ```
 
-При отсутствии `jsonData.imageBaseUrl` или при значении `null` действует автоматический каталог Grafana. Для внешнего хранилища добавьте в `jsonData` строку `imageBaseUrl: "https://images.example.org/grafana/"`. Значение `imageBaseUrl: ""` включает отправку только текста. Если вы управляете настройками через YAML, вносите постоянные изменения в этот файл. Grafana читает его при каждом запуске.
+Omit `jsonData.imageBaseUrl` or set it to `null` to use Grafana's automatic directory. For external storage, add `imageBaseUrl: "https://images.example.org/grafana/"` under `jsonData`. Set `imageBaseUrl: ""` for text-only notifications. If you manage settings with YAML, make permanent changes in this file. Grafana reads it at each startup.
 
-## Быстрая проверка с готовой картинкой
+## Test with an existing image
 
-1. Положите PNG или JPEG размером до 5 МиБ в указанный каталог.
-2. Откройте **Alerting → Contact points**, выберите вашу точку контакта Webhook и нажмите **Test**. Выберите **Custom** и добавьте аннотацию с именем `image_url`. В значение вставьте полный URL файла, например `https://images.example.org/grafana/cpu.png`.
-3. Нажмите **Send test notification**. В диалог VK должно прийти одно сообщение с текстом и прикреплённой фотографией. Та же аннотация работает в обычном правиле. Кнопка **Отправить тестовый текст в VK** на странице плагина проверяет отправку простого текста.
+1. Place a PNG or JPEG up to 5 MiB in the configured directory.
+2. Open **Alerting → Contact points**, select your Webhook contact point and click **Test**. Choose **Custom** and add an annotation named `image_url`. Set its value to the full file URL, for example `https://images.example.org/grafana/cpu.png`.
+3. Click **Send test notification**. The VK conversation should receive one message with both the alert text and a photo attachment. You can use the same annotation in an alert rule. The plugin's **Отправить тестовый текст в VK** (Send a test text message to VK) button checks plain-text delivery.
 
-## Автоматический скриншот панели
+## Capture a panel screenshot automatically
 
-1. Подключите к своей Grafana сервис **Grafana Image Renderer**. Для Docker сервисы должны видеть друг друга. Например, при именах сервисов `grafana` и `renderer` адрес рендерера для Grafana — `http://renderer:8081/render`, обратный адрес Grafana для рендерера — `http://grafana:3000/`. Задайте один и тот же секрет в `AUTH_TOKEN` рендерера и `renderer_token` Grafana. [Установка Grafana Image Renderer](https://grafana.com/docs/grafana/latest/setup-grafana/image-rendering/)
-2. Включите создание и публикацию снимков. Ниже пример для одной локальной Grafana, которая сама раздаёт файлы. Если у вас уже настроено объектное хранилище для изображений, сохраните его текущий `provider`. [Настройки скриншотов Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/template-notifications/images-in-notifications/)
+1. Connect your Grafana instance to the **Grafana Image Renderer** service. In Docker, the two services must be able to reach each other. With services named `grafana` and `renderer`, Grafana calls the renderer at `http://renderer:8081/render` and the renderer calls Grafana at `http://grafana:3000/`. Use the same secret for the renderer's `AUTH_TOKEN` and Grafana's `renderer_token`. [Install Grafana Image Renderer](https://grafana.com/docs/grafana/latest/setup-grafana/image-rendering/)
+2. Enable screenshot capture and publishing. The example below is for a single Grafana instance that serves its own files. If you already use object storage for images, keep its existing `provider`. [Grafana screenshot settings](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/template-notifications/images-in-notifications/)
 
    ```ini
    [rendering]
    server_url = http://renderer:8081/render
    callback_url = http://grafana:3000/
-   renderer_token = <общий-секрет-рендерера>
+   renderer_token = <shared-renderer-secret>
 
    [unified_alerting.screenshots]
    capture = true
@@ -56,29 +58,29 @@ apps:
    provider = local
    ```
 
-3. Перезапустите Grafana. При `provider = local` Grafana публикует снимки в `<root_url>/public/img/attachments/`. Для локальной проверки с `root_url = http://localhost:3000/` это `http://localhost:3000/public/img/attachments/`. При подкаталоге Grafana сохраните его в URL. VK Alerts определяет локальный каталог автоматически. Для объектного хранилища укажите в плагине URL его каталога.
-4. В **Alerting → Alert rules** откройте тестовое правило, которым управляет Grafana. В **Link dashboard and panel** выберите дашборд и конкретную панель. Выберите точку контакта VK и сохраните правило.
-5. Вызовите **новое** срабатывание. Например, для тестового правила временно опустите порог ниже текущего значения графика. Дождитесь окончания интервала оценки, периода ожидания правила и задержки группировки. Проверьте в VK текст срабатывания и фото или ссылку на снимок панели, затем верните исходный порог. Стандартный тест точки контакта использует синтетический алёрт. Для проверки самого рендерера нужен переход состояния связанного с панелью правила.
+3. Restart Grafana. With `provider = local`, Grafana publishes screenshots at `<root_url>/public/img/attachments/`. For a local test with `root_url = http://localhost:3000/`, this is `http://localhost:3000/public/img/attachments/`. If Grafana uses a subpath, include it in the URL. VK Alerts detects the local directory automatically. For object storage, enter its directory URL in the plugin settings.
+4. Open a Grafana-managed test rule under **Alerting → Alert rules**. Under **Link dashboard and panel**, select a dashboard and a specific panel. Select the VK contact point and save the rule.
+5. Trigger a **new firing alert**. For example, temporarily lower the test rule's threshold below the panel's current value. Allow time for rule evaluation, the pending period and the notification grouping delay. Check VK for the firing message and its photo or screenshot link, then restore the original threshold. The standard contact point test uses a synthetic alert. To exercise the renderer, trigger a state change in a rule linked to a panel.
 
-При локальном провайдере Grafana публикует файлы по прямым ссылкам. У процесса Grafana должны быть права на запись в каталог изображений. Для нескольких реплик хранилище должно быть доступно той реплике, которая обрабатывает Webhook. [Варианты хранения изображений в Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#external_image_storage)
+With the local provider, Grafana serves the files at direct URLs. The Grafana process needs write access to the image directory. If you run multiple replicas, the replica handling the webhook must be able to access the screenshots. [Grafana image storage options](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#external_image_storage)
 
-## Ссылка на снимок в тексте
+## Include a screenshot link in the message
 
-Чтобы VK Alerts только пересылал сообщение, выключите **Прикладывать фото к алёртам** и сохраните настройки. В точке контакта **Webhook → Message** вставьте шаблон ниже. Поле **Custom Payload** оставьте пустым и сохраните точку контакта. Если вы уже настроили собственный текст сообщения, добавьте к нему только цикл `range`.
+For text with a screenshot link, turn off **Прикладывать фото к алёртам** (Attach photos to alerts) and save the plugin settings. In the contact point, paste the template below into **Webhook → Message**. Leave **Custom Payload** empty and save the contact point. If you already have a custom message, add just the `range` loop to your template.
 
 ```gotemplate
 {{ range .Alerts -}}
-{{ with .ImageURL }}Снимок панели — {{ . }}
+{{ with .ImageURL }}Panel screenshot — {{ . }}
 {{ end -}}
 {{ end -}}
 {{ template "default.message" . }}
 ```
 
-Шаблон добавляет ссылку для каждого алёрта с готовым снимком. Если снимков нет, в VK приходит обычный текст. Для автоматической съёмки выполните шаги из раздела «Автоматический скриншот панели». Получатели открывают ссылки со своих устройств, поэтому укажите в Grafana доступный им адрес сервера или хранилища. Адрес с `localhost` ведёт на устройство того, кто его открыл. [Свойство imageURL в Webhook Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/#alert)
+The template adds a link for every alert that has a screenshot. Alerts without a screenshot still produce their usual text. To generate screenshots automatically, follow the panel capture steps above. Recipients open links on their own devices, so configure Grafana with a server or storage address they can reach. A `localhost` link points to the recipient's device. [Image URL in the Grafana webhook payload](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/#alert)
 
-## Если пришёл только текст
+## If only the text arrives
 
-- Если ожидаете фотовложение, сначала проверьте переключатель **Прикладывать фото к алёртам** и каталог в настройках VK Alerts.
-- Если не работает автоматический снимок, сначала проверьте доставку готового файла через `image_url`. Затем проверьте привязку правила к панели и сообщения Grafana о работе рендерера. В стандартном Webhook ссылка на готовый снимок приходит в `alerts[].imageURL`. [Поля Webhook Grafana](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/#alert)
-- Если картинка указана, но отсутствует в VK, найдите в журнале плагина запись `VK screenshot skipped`. Причина подскажет, что проверить — каталог, срок действия ссылки, формат и размер файла или ответ метода VK. При ошибке доступа в `photos.*` проверьте права ключа сообщества на работу с фотографиями и сообщениями. [Методы фотографий VK](https://github.com/VKCOM/vk-api-schema/blob/master/photos/methods.json)
-- В группе прикладывается **одна** картинка. Плагин просматривает алёрты по порядку. Для каждого он сначала проверяет `imageURL`, затем `annotations.image_url`. Первую ссылку из разрешённого каталога он пробует загрузить один раз. Если загрузка не удалась, текст всё равно отправляется.
+- If you expected a photo attachment, check **Прикладывать фото к алёртам** (Attach photos to alerts) and the image directory in VK Alerts.
+- If automatic capture fails, first test delivery of an existing file with `image_url`. Then check the rule's panel link and Grafana's renderer logs. A published screenshot appears in `alerts[].imageURL` in the default webhook payload. [Grafana webhook fields](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/#alert)
+- If the webhook includes an image but VK shows only text, look for `VK screenshot skipped` in the plugin log. The reason tells you whether to check the directory, URL expiration, file format or size, or the VK API response. For permission errors in `photos.*`, check that the community token has both photo and messaging permissions. [VK Photos API methods](https://github.com/VKCOM/vk-api-schema/blob/master/photos/methods.json)
+- Each alert group gets at most **one photo**. The plugin checks alerts in order. For each alert it checks `imageURL` first, then `annotations.image_url`. It tries the first URL in the allowed directory once. If that upload fails, it still sends the alert text.

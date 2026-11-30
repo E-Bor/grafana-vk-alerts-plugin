@@ -1,47 +1,49 @@
-# Доставка и диагностика
+# Delivery and troubleshooting
 
-## Путь уведомления
+**English** · [Russian](delivery.ru.md)
 
-Grafana Alerting группирует алёрты и вызывает встроенный контакт Webhook. Grafana проверяет Bearer-токен сервисного аккаунта и передаёт запрос серверной части приложения через официальный Go SDK. Для каждой отправки плагин берёт адресата и секреты из настроек организации, которые Grafana приложила к этому запросу. Серверная часть проверяет HMAC, формирует текст и вызывает `messages.send` для одного `peer_ids` через HTTPS. Успешный ответ получает только отправка, для которой VK вернул подтверждение с ожидаемым получателем и идентификатором сообщения. [Серверная часть Grafana App Plugin](https://grafana.com/developers/plugin-tools/how-to-guides/app-plugins/add-backend-component) · [Схема ответов VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/objects.json)
+## How an alert reaches VK
 
-Оба секрета приложения сохраняются в `secureJsonData` Grafana. В `jsonData.peerId` хранится адресат. В браузер при чтении настроек возвращаются только признаки заполненных секретов. Для ротации введите новое значение в соответствующее поле. При смене секрета подписи обновите и поле HMAC Secret в точке контакта. Токен сервисного аккаунта хранится в защищённых настройках самой точки контакта.
+Grafana Alerting groups alerts and calls the built-in Webhook contact point. Grafana validates the service account's bearer token and passes the request to the app backend through the Grafana Go SDK. For each request, the plugin uses the recipient and secrets from the organization settings supplied by Grafana. The backend verifies the HMAC signature, formats the message and calls `messages.send` over HTTPS with a single recipient in `peer_ids`. It reports success only when VK confirms the expected recipient and returns a message ID. [Grafana app plugin backends](https://grafana.com/developers/plugin-tools/how-to-guides/app-plugins/add-backend-component) · [VK message response schema](https://github.com/VKCOM/vk-api-schema/blob/master/messages/objects.json)
 
-При сохранении форма записывает одну случайную метку `secretRevision` в открытые и зашифрованные настройки. Так обработчик обнаруживает устаревшие ключи в кеше Grafana и возвращает 503 до их обновления. Форма подтверждает сохранение после того, как сервер увидел нужную версию. Если два обновления получили одинаковую секундную метку в базе, форма повторяет запись после смены секунды, предварительно сверив версию.
+Grafana stores both plugin secrets in `secureJsonData` and the recipient in `jsonData.peerId`. When the browser reads the settings, it sees only whether each secret is set. To rotate a secret, enter its new value in the corresponding field. If you change the signing secret, also update **HMAC Secret** in the contact point. The contact point stores the Grafana service account token in its own secure settings.
 
-| Ресурс приложения | Доступ | Назначение |
+When you save the settings, the form writes the same random `secretRevision` value to both the plain and encrypted settings. The backend uses it to detect stale secrets in Grafana's cache and returns HTTP 503 until the cache catches up. The form confirms the save once the backend sees the expected revision. If two updates receive the same database timestamp to the nearest second, the form checks the revision and retries the write after the clock advances to the next second.
+
+| App endpoint | Required access | Purpose |
 | --- | --- | --- |
-| `POST /resources/webhook` | Доступ к приложению в Grafana и верная подпись | Отправка алёрта |
-| `POST /resources/test` | Администратор организации Grafana | Фиксированное тестовое сообщение в сохранённый диалог |
-| `GET /health` | Права Grafana на проверку плагина | Проверка заполненности параметров |
+| `POST /resources/webhook` | Access to the app in Grafana and a valid signature | Deliver an alert |
+| `POST /resources/test` | Grafana organization administrator | Send a fixed test message to the saved conversation |
+| `GET /health` | Grafana permission to check plugin health | Check that the required settings are present |
 
-Все пути в таблице отсчитываются от `/api/plugins/ebor-vkalerts-app`. Для Webhook используется HMAC-SHA256 от `timestamp + ":" + тело запроса`. Приёмник принимает метку времени в пределах пяти минут от своих часов. Если в теле указан ненулевой `orgId`, он должен совпасть с организацией запроса. Ограничение тела — 1 МиБ. [Формат Webhook и подписи](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/)
+All paths in the table are relative to `/api/plugins/ebor-vkalerts-app`. The webhook signature is an HMAC-SHA256 over the timestamp, a literal `:` and the raw request body, in that order. The receiver accepts timestamps within five minutes of its own clock. If the payload contains a nonzero `orgId`, it must match the request's organization. The request body limit is 1 MiB. [Grafana webhook payload and signature](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/)
 
-## Содержимое сообщения
+## Message content
 
-Группа со статусом `firing` помечается как срабатывание, `resolved` — как восстановление. Плагин сохраняет заголовок и сообщение из шаблонов Grafana. Если сообщение пустое, собирает строки из имён алёртов, экземпляров и аннотаций. Для одиночного алёрта добавляет ссылку на правило, для группы — ссылку на Grafana, когда она присутствует в уведомлении.
+The plugin labels a `firing` group as firing and a `resolved` group as resolved. It preserves the title and message from Grafana's notification templates. If the message is empty, the plugin builds it from alert names, instances and annotations. For a single alert it includes a link to the rule. For a group it includes the Grafana URL when the notification provides one.
 
-В один вызов VK помещается до 4096 байт текста. При сокращении плагин сохраняет целые символы, отметку о сокращении и ссылку. Если Grafana ограничила группу через Max Alerts, в конце указывается число пропущенных алёртов.
+Each VK message can contain up to 4096 bytes of text. When the plugin shortens a message, it keeps whole characters, a truncation marker and the link. If Grafana's **Max Alerts** setting limits the group size, the message ends with the number of omitted alerts.
 
-При включённых фотовложениях плагин берёт разрешённый каталог из `jsonData.imageBaseUrl` или вычисляет его как `<root_url>/public/img/attachments/` из конфигурации Grafana SDK. Если ссылка из группы подходит, он загружает изображение размером до 5 МиБ. Для этого он запрашивает `photos.getMessagesUploadServer` для настроенного `peer_id`, передаёт файл в поле `photo` серверу загрузки и вызывает `photos.saveMessagesPhoto`. Полученный идентификатор фотографии попадает в поле `attachment` метода `messages.send`. [Пример загрузки в официальном SDK VK](https://github.com/VKCOM/vk-php-sdk#52-uploading-photos-into-a-private-message) · [Настройка изображений](images.md)
+With photo attachments enabled, the plugin reads the allowed directory from `jsonData.imageBaseUrl` or derives `<root_url>/public/img/attachments/` from the Grafana SDK configuration. If an image URL in the group matches that directory, the plugin downloads up to 5 MiB. It calls `photos.getMessagesUploadServer` for the configured `peer_id`, uploads the file to that server in the `photo` field and calls `photos.saveMessagesPhoto`. The resulting photo ID goes into the `attachment` field of `messages.send`. [VK SDK photo upload example](https://github.com/VKCOM/vk-php-sdk#52-uploading-photos-into-a-private-message) · [Screenshot setup](images.md)
 
-## Повторы и границы доставки
+## Retries and delivery guarantees
 
-На отправку сообщения в VK выделено до 10 секунд, на один HTTP-запрос — до 3 секунд. При сетевом сбое, HTTP 408, 429, 5xx, ошибках VK 1, 6, 9, 10, 29 или нечитаемом подтверждении выполняется до трёх попыток с увеличивающейся случайной задержкой. `Retry-After` учитывается в пределах бюджета. Когда ожидание превышает доступное время, плагин возвращает временную ошибку Grafana. Отмена входящего запроса останавливает ожидание и исходящий вызов. [Коды ошибок VK](https://github.com/VKCOM/vk-api-schema/blob/master/errors.json)
+The plugin allows up to 10 seconds to send a VK message and up to 3 seconds per HTTP request. It makes up to three attempts with increasing, randomized delays after network failures, HTTP 408, 429 or 5xx responses, VK errors 1, 6, 9, 10 or 29, or an unreadable acknowledgement. It honors `Retry-After` within the time available. If the requested delay exceeds the remaining time, it returns a temporary error to Grafana. Canceling the incoming request also cancels the wait and any outgoing request. [VK error codes](https://github.com/VKCOM/vk-api-schema/blob/master/errors.json)
 
-Подготовка фото получает отдельный бюджет до 6 секунд. Если у входящего запроса остаётся меньше 3 секунд, плагин сразу переходит к отправке текста. При большем запасе он резервирует 3 секунды для сообщения. Одновременно один процесс готовит до четырёх фото. При исчерпании лимита или сбое на любом этапе подготовки он отправляет текст. Если VK явно отклонил сообщение с вложением с постоянной ошибкой, плагин один раз снимает вложение и сразу повторяет отправку с тем же идентификатором. При неоднозначном ответе VK обычные повторы сохраняют вложение и повторно загружать его не требуется.
+Photo preparation has a separate time limit of 6 seconds. If the incoming request has less than 3 seconds left, the plugin sends the text immediately. Otherwise it reserves 3 seconds to send the message. Each plugin process prepares up to four photos at once. If all four slots are in use or any preparation step fails, the plugin sends the text alone. If VK returns a permanent error rejecting a message with a photo, the plugin drops the attachment and immediately retries once with the same message identifier. If the response is ambiguous, retries reuse the uploaded attachment.
 
-Все попытки одного подписанного запроса используют один ненулевой `random_id`. Повтор того же тела с той же подписью даёт тот же идентификатор и на другой реплике. Для отправки с новой секундной меткой идентификатор вычисляется заново, поэтому могут приходить плановые напоминания. При потере ответа и повторной подписи уже доставленного уведомления возможен дубль. Доставка синхронная. После возврата ошибки дальнейшие попытки зависят от Grafana Alerting и настроек уведомлений. [Параметр random_id в VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
+All attempts for one signed request use the same nonzero `random_id`. Replaying the same body with the same signature produces the same ID, even on a different replica. Signing the request with a new timestamp in a different second produces a new ID, which allows scheduled reminders. If an acknowledgement is lost and the notification is signed again after delivery, the recipient may see a duplicate. Delivery is synchronous. After the plugin returns an error, further attempts depend on Grafana Alerting and the notification settings. [VK random_id parameter](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
 
-## Диагностика
+## Troubleshooting
 
-| Симптом | Что проверить |
+| Symptom | What to check |
 | --- | --- |
-| Плагин отсутствует в каталоге | В корне распакованной папки должны лежать `plugin.json`, `module.js` и исполняемый файл для платформы сервера. Проверьте список разрешённых ID и журнал запуска Grafana. |
-| Прямой тест в VK проходит, а Test точки контакта завершается с 401 | URL должен вести на Grafana. Проверьте токен сервисного аккаунта, срок действия и схему Bearer. |
-| 403 от Grafana или плагина | Проверьте организацию и доступ аккаунта к приложению. Для Webhook сверьте общий секрет, имена обоих заголовков и часы. Для кнопки прямого теста нужна роль Admin. |
-| 400 или 413 | Оставьте стандартный JSON Webhook без Custom Payload. Для слишком большой группы уменьшите Max Alerts. |
-| 422 с кодом VK | При 5, 7 или 27 проверьте токен и его права. При 901, 902 или 917 проверьте `peer_id`, приглашение сообщества и разрешение получателя на сообщения. |
-| 503 | Проверьте заполнение настроек, исходящий доступ к VK, лимиты и доступность API. При коде 6 уменьшите частоту запросов с помощью группировки и политик Grafana. |
-| Оба теста прошли, боевых алёртов нет | Проверьте выбор точки контакта, метки notification policy, интервалы группировки, mute timings и silences. |
+| The plugin is missing from the catalog | The extracted plugin directory should contain `plugin.json`, `module.js` and an executable for the server platform. Check the list of allowed unsigned plugin IDs and Grafana's startup log. |
+| The direct VK test succeeds, but the contact point test returns 401 | The URL must point to Grafana. Check the service account token, its expiration date and the `Bearer` scheme. |
+| Grafana or the plugin returns 403 | Check the organization and the account's access to the app. For the webhook, verify the shared secret, both header names and the clocks. The direct test button requires the organization Admin role. |
+| HTTP 400 or 413 | Use the default webhook JSON and leave **Custom Payload** empty. For a group that exceeds the size limit, reduce **Max Alerts**. |
+| HTTP 422 with a VK error code | For codes 5, 7 or 27, check the community token and its permissions. For 901, 902 or 917, check `peer_id`, the community's invitation to the chat and whether the recipient allows messages. |
+| HTTP 503 | Check the required settings, outbound access to VK, rate limits and VK API availability. For VK code 6, reduce the request rate using Grafana grouping and notification policies. |
+| Both tests pass, but alerts from rules never arrive | Check the selected contact point, notification policy label matchers, grouping intervals, mute timings and silences. |
 
-В журнале серверной части запись `VK delivery failed` содержит организацию и категорию ошибки. Текст уведомления, ключи доступа и необработанный ответ VK в эту запись не попадают.
+The `VK delivery failed` backend log entry includes the organization and error category. The message text, access tokens and raw VK response are excluded from this entry.

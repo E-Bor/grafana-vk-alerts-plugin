@@ -1,39 +1,41 @@
-# Сборка и проверка
+# Building and testing
 
-Для сборки нужны Git, Go 1.27.3 или новее, Node.js от 22.18 с npm, Make, POSIX shell, `zip` и `unzip`. При первом запуске нужны публичные реестры Go и npm и доступ к GitHub для зависимости Grafana UI. На Windows можно использовать WSL.
+**English** · [Russian](development.ru.md)
+
+To build the plugin, install Git, Go 1.27.3 or later, Node.js 22.18 or later with npm, Make, a POSIX shell, `zip` and `unzip`. The first run needs access to the public Go and npm registries and to GitHub for a Grafana UI dependency. On Windows, you can use WSL.
 
 ```sh
 make test
 make build
 ```
 
-`make test` проверяет типы TypeScript и запускает тесты Go. `make build` устанавливает зафиксированные npm-зависимости, собирает модуль интерфейса и серверные бинарники. По умолчанию один ZIP содержит **Linux amd64 и arm64**. Результат для версии 0.3.1 — `artifacts/ebor-vkalerts-app-0.3.1.zip`. Внутри ZIP один каталог с ID плагина. Скрипт собирает его во временной папке, назначает права на исполнение и проверяет целостность ZIP перед заменой предыдущего архива. [Формат пакета Grafana](https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin)
+`make test` type-checks TypeScript and runs the Go tests. `make build` installs the locked npm dependencies and builds the frontend module and backend executables. By default, one ZIP contains both **Linux amd64 and arm64** binaries. For version 0.3.1, the output is `artifacts/ebor-vkalerts-app-0.3.1.zip`. The archive has a single top-level directory named after the plugin ID. The packaging script stages the files in a temporary directory, sets executable permissions and tests the ZIP's integrity before replacing the previous archive. [Grafana plugin package format](https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin)
 
-Чтобы собрать собственный набор бинарников, укажите платформы через пробел. Выбор действует только на текущий запуск и заменяет ZIP той же версии.
+To build for a different set of platforms, pass a space-separated list. It applies to this build and replaces the ZIP for the same version.
 
 ```sh
 make build PLATFORMS="linux/amd64 darwin/arm64 windows/amd64"
 ```
 
-Поддерживаемые цели сборки — Linux, macOS и Windows, для каждой доступны `amd64` и `arm64`. Версия архива берётся из `src/plugin.json`. При выпуске обновите там версию и дату, а также синхронизируйте версию пакета npm и lock-файл.
+Supported targets are Linux, macOS and Windows, each on `amd64` and `arm64`. The archive version comes from `src/plugin.json`. For a release, update the version and date there and synchronize the npm package version and lockfile.
 
-## Исходники
+## Source files
 
-| Путь | Ответственность |
+| Path | Purpose |
 | --- | --- |
-| `src/module.tsx`, `src/SettingsForm.tsx`, `src/WebhookGuide.tsx`, `src/settings.ts` | Регистрация App Plugin, поля настроек, инструкция по Webhook и сохранение конфигурации |
-| `src/README.md`, `src/Overview.tsx` | Текст обзора в установочном ZIP и на главной странице приложения. Каталог Grafana читает этот текст из корневого README архива. |
-| `src/plugin.json` | Идентификатор, минимальная версия Grafana и имя исполняемого файла |
-| `pkg/main.go` | Запуск через официальный Grafana Plugin SDK |
-| `pkg/plugin/` | Настройки организации, обработка Webhook, отправка в VK и тесты |
-| `scripts/package.sh` | Компоновка установочного архива |
+| `src/module.tsx`, `src/SettingsForm.tsx`, `src/WebhookGuide.tsx`, `src/settings.ts` | Register the app plugin, render the settings and webhook instructions, and save the configuration. |
+| `src/README.md`, `src/README.ru.md`, `src/Overview.tsx` | The installable ZIP includes both versions of the plugin overview. The Grafana catalog and app home page read `README.md` from the plugin directory. The overview opens in English. Expand **Russian** to read the translation. |
+| `src/plugin.json` | Defines the plugin ID, minimum Grafana version and backend executable name. |
+| `pkg/main.go` | Starts the backend using the official Grafana Plugin SDK. |
+| `pkg/plugin/` | Handles organization settings, incoming webhooks and VK delivery. Includes the Go tests. |
+| `scripts/package.sh` | Assembles the installable ZIP archive. |
 
-UI использует компоненты Grafana и общие экземпляры React, JSX runtime и RxJS, которые предоставляет хост через SystemJS. Типы библиотек Grafana закреплены на нижней границе совместимости. Проверяйте обновления на минимальной версии и на текущем релизе Grafana. [Зависимости плагинов Grafana](https://grafana.com/developers/plugin-tools/key-concepts/npm-dependencies)
+The UI uses Grafana components and the host's shared instances of React, the JSX runtime and RxJS through SystemJS. Grafana library types are pinned to the minimum supported version. Test dependency updates against both that version and the current Grafana release. [Grafana plugin dependencies](https://grafana.com/developers/plugin-tools/key-concepts/npm-dependencies)
 
-Для проверки конкурирующих вызовов используйте `go test -race ./...`. После изменения транспорта или прав доступа установите собранный архив в тестовой Grafana и выполните оба теста из README. Прямой тест проверяет доступ сообщества к диалогу. Тест точки контакта дополнительно проходит через аутентификацию Grafana, подпись и обработку настоящего Webhook.
+Run `go test -race ./...` to check concurrent calls. After changing transport or access control, install the built archive in a test Grafana instance and run both checks from the README. The direct VK test checks the community's access to the conversation. The contact point test also exercises Grafana authentication, signature verification and webhook handling.
 
-Версия 0.1.0 прошла сквозную проверку в Grafana 12.4.0 и 13.3.2. Вторая установка работала под префиксом `/grafana`. В браузере были проверены обе страницы приложения, смена диалога и ротация секрета. Локальный HTTPS-сервер воспроизводил ответы VK и фиксировал получателя срабатывания и восстановления.
+Version 0.1.0 was tested end to end with Grafana 12.4.0 and 13.3.2. The second instance used the `/grafana` subpath. Browser checks covered both app pages, switching conversations and rotating the secret. A local HTTPS server simulated VK responses and recorded the recipient for both firing and resolved notifications.
 
-Для версии 0.2.0 отдельная Grafana 13.3.2 загрузила плагин из ZIP. Через Webhook с токеном Viewer и HMAC проверены текст, картинка из аннотации и недоступный файл. Затем сработало правило, связанное с панелью. Grafana получила PNG от тестового рендерера и опубликовала его через `provider = local`. Тестовый сервер VK проверил байты файла и вложение в одном сообщении с текстом.
+For version 0.2.0, a separate Grafana 13.3.2 instance loaded the plugin from the ZIP. A webhook with a Viewer service account token and HMAC signature exercised text delivery, a photo from an annotation and an unavailable image file. A panel-linked alert rule then fired. Grafana received a PNG from the test renderer and published it using `provider = local`. The VK test server verified the file bytes and the photo attachment in the same message as the text.
 
-Версия 0.3.0 проверена в Grafana 12.4.0 и 13.3.2 с подкаталогом `/grafana/`. На обеих версиях Grafana применила YAML без `imageBaseUrl`. Уже первый подписанный Webhook передал PNG тестовому серверу VK. Проверены повторная доставка после перезапуска, подсказка с фактическим URL каталога и сохранение переключателя в браузере. В Grafana 13.3.2 тот же файл прошёл через тест штатной точки контакта Webhook.
+Version 0.3.0 was tested with Grafana 12.4.0 and 13.3.2 under the `/grafana/` subpath. Both instances loaded provisioning YAML that omitted `imageBaseUrl`. The first signed webhook delivered a PNG to the VK test server. Checks covered delivery after a restart, the hint showing the actual image directory URL and saving the photo attachment switch in the browser. On Grafana 13.3.2, the built-in Webhook contact point test also delivered the same file.

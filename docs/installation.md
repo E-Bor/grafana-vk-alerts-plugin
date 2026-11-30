@@ -1,31 +1,33 @@
-# Установка
+# Installation
 
-Нужны самостоятельно размещённая Grafana 12.4 или новее и архив из `make build`. По умолчанию он содержит исполняемые файлы для Linux на x86-64 и ARM64. Архив и каталог приложения имеют префикс `ebor-vkalerts-app`. [Сборка для другой платформы](development.md)
+**English** · [Russian](installation.ru.md)
 
-Чтобы Grafana включала и настраивала VK Alerts при запуске, передайте ей файл provisioning с ID диалога и секретами. Локальный каталог снимков плагин определит сам. [Пример YAML](images.md#настройки-при-запуске)
+You'll need self-hosted Grafana 12.4 or later and the ZIP produced by `make build`. By default it contains Linux executables for x86-64 and ARM64. The archive name and plugin directory both start with `ebor-vkalerts-app`. [Build for a different platform](development.md)
 
-## Сервер Linux
+Grafana can enable and configure VK Alerts at startup. Supply the conversation ID and secrets in a plugin provisioning file. VK Alerts detects the local screenshot directory automatically. [Example provisioning file](images.md#startup-configuration)
 
-1. Распакуйте архив в каталог из настройки Grafana `paths.plugins`. В стандартной пакетной установке путь к нему — `/var/lib/grafana/plugins`.
+## Linux server
+
+1. Unpack the archive into the directory specified by Grafana's `paths.plugins` setting. The default for a Linux package installation is `/var/lib/grafana/plugins`.
 
    ```sh
    sudo unzip artifacts/ebor-vkalerts-app-0.3.1.zip -d /var/lib/grafana/plugins
    ```
 
-2. Локальная сборка выпускает неподписанный архив. В секции `[plugins]` файла `/etc/grafana/grafana.ini` добавьте ID плагина к списку разрешённых. Если там уже есть другие ID, сохраните их через запятую.
+2. Local builds produce an unsigned plugin. In the `[plugins]` section of `/etc/grafana/grafana.ini`, add the plugin ID to the list of allowed unsigned plugins. Keep any existing IDs in the comma-separated list.
 
    ```ini
    [plugins]
    allow_loading_unsigned_plugins = ebor-vkalerts-app
    ```
 
-3. Выполните `sudo systemctl restart grafana-server`. Откройте каталог плагинов и включите **VK Alerts** в нужной организации. [Загрузка неподписанных плагинов](https://grafana.com/docs/grafana/latest/administration/plugin-management/plugin-sign/)
+3. Run `sudo systemctl restart grafana-server`. Open the Grafana plugin catalog and enable **VK Alerts** for the organization that will send alerts. [Loading unsigned plugins](https://grafana.com/docs/grafana/latest/administration/plugin-management/plugin-sign/)
 
-При обновлении замените прежний каталог целиком во время остановки Grafana. Убедитесь, что пользователь Grafana может читать файлы и исполнять `gpx_vkalerts_*`. Настройки организации и зашифрованные секреты хранятся в базе Grafana. Для публичного распространения через каталог Grafana предусмотрена процедура подписи. [Подпись плагина](https://grafana.com/developers/plugin-tools/publish-a-plugin/sign-a-plugin)
+To upgrade, stop Grafana and replace the entire existing plugin directory with the one from the new archive. Check that the Grafana service user can read the files and execute `gpx_vkalerts_*`, then start Grafana again. Grafana stores organization settings and encrypted secrets in its database. Grafana provides a signing process for distribution through its public catalog. [Signing a plugin](https://grafana.com/developers/plugin-tools/publish-a-plugin/sign-a-plugin)
 
 ## Docker
 
-Распакуйте ZIP на хосте, например в `./plugins`. Добавьте монтирование и переменную окружения к существующему сервису Grafana в Compose, сохранив его остальные настройки и том с данными.
+Unpack the ZIP on the host, for example into `./plugins`. Add the bind mount and environment variable to your existing Grafana service in Compose. Keep its other settings and its data volume.
 
 ```yaml
 services:
@@ -36,18 +38,18 @@ services:
       - ./plugins/ebor-vkalerts-app:/var/lib/grafana/plugins/ebor-vkalerts-app:ro
 ```
 
-Примените изменения через `docker compose up -d grafana`. При нескольких репликах установите ту же версию на каждую из них. В URL точки контакта укажите адрес Grafana, доступный из контейнера, с учётом подкаталога и настроек обратного прокси. Для обращения к VK серверу нужен исходящий HTTPS-доступ к `api.vk.com`. Для фотографий также нужен доступ к вашему каталогу изображений и выданному VK серверу загрузки. [Настройка скриншотов](images.md)
+Apply the changes with `docker compose up -d grafana`. If you run multiple replicas, install the same plugin version on each one. The contact point URL must reach Grafana from inside its container and include any subpath used by your reverse proxy. The server needs outbound HTTPS access to `api.vk.com`. For photos, it also needs access to the image directory and the upload server returned by VK. [Screenshot setup](images.md)
 
-Если в Grafana 12.4.0 вкладка **Overview** показывает заглушку для локального плагина, откройте **More apps → VK Alerts**. Главная страница приложения загружает тот же обзор с вашего сервера. Ссылка **Открыть настройки VK Alerts** ведёт к полям подключения.
+If the catalog's **Overview** tab shows a placeholder for a locally installed plugin in Grafana 12.4.0, open **More apps → VK Alerts**. The app home page loads the same overview from your server. Click **Open VK Alerts settings** to configure the connection.
 
-## Как найти peer_id
+## How to find the peer ID
 
-Отправьте сообщение в нужный диалог после того, как сообщество получило к нему доступ. Вызовите `messages.getConversations` с ключом **этого сообщества**. Найдите беседу по `chat_settings.title` и скопируйте `conversation.peer.id`. Номер беседы, видимый в аккаунте участника, может отличаться.
+Once the community has access to the conversation, send a message there. Call `messages.getConversations` with **that community's token**. Find the chat by `chat_settings.title` and copy `conversation.peer.id`. A participant may see a different chat number in their own account.
 
-Пример для Bash с `curl` и `jq` выводит последние диалоги. Введите токен в скрытом приглашении.
+Run this example in Bash with `curl` and `jq` to list recent conversations. The prompt hides the token as you type.
 
 ```bash
-read -rs -p 'Токен сообщества VK: ' vk_token
+read -rs -p 'VK community token: ' vk_token
 printf '\n'
 printf '%s' "$vk_token" | curl -sS https://api.vk.com/method/messages.getConversations \
   --data-urlencode 'access_token@-' --data 'v=5.199&count=20' |
@@ -55,4 +57,4 @@ printf '%s' "$vk_token" | curl -sS https://api.vk.com/method/messages.getConvers
 unset vk_token
 ```
 
-После выбора диалога откройте вкладку **Настройки** в VK Alerts. Рядом с URL Webhook указаны поля точки контакта. [Схема методов VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
+After choosing a conversation, open **Настройки** (Settings) in VK Alerts. The contact point fields appear next to the webhook URL. [VK Messages API methods](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)

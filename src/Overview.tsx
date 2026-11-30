@@ -25,7 +25,7 @@ export function Overview({ meta }: AppRootProps<Settings>) {
       <div style={{ maxWidth: '40rem' }}>
         <Stack direction="column" alignItems="flex-start" gap={2}>
           {html ? <div dangerouslySetInnerHTML={{ __html: html }} /> : <p>{meta.info.description}</p>}
-          <TextLink href={'/plugins/' + meta.id + '?page=configuration'}>Открыть настройки VK Alerts</TextLink>
+          <TextLink href={'/plugins/' + meta.id + '?page=configuration'}>Open VK Alerts settings</TextLink>
         </Stack>
       </div>
     </PluginPage>

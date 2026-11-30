@@ -1,5 +1,7 @@
-VK Alerts отправляет срабатывания и восстановления из Grafana в личный диалог или беседу ВКонтакте от имени вашего сообщества.
+Your VK community sends a message when a Grafana alert fires or resolves. Choose a private conversation or a group chat to receive the notifications.
 
-- **Текст алёрта.** В сообщении видны состояние, описание и ссылка на правило. Текст можно оформить шаблоном точки контакта Grafana.
-- **Снимок панели.** Плагин прикрепляет к сообщению PNG или JPEG, подготовленный Grafana. При ошибке загрузки плагин отправляет текст алёрта без вложения.
-- **Отдельный диалог для каждой организации.** Каждая организация Grafana выбирает свой диалог и использует собственные ключи доступа.
+- **Alert text.** Each message shows the alert state, description and link to the rule. Use a Grafana contact point template to customize the text.
+- **Panel screenshots.** The plugin attaches a PNG or JPEG prepared by Grafana. If the upload fails, it still sends the alert text.
+- **One conversation per organization.** Each Grafana organization chooses its own conversation and supplies its own credentials.
+
+**English** · [Russian](README.ru.md) <!-- repository language links -->

@@ -10,7 +10,7 @@
   ],
   "info": {
     "author": { "name": "VK Alerts contributors" },
-    "description": "Срабатывания и восстановления Grafana в личных сообщениях и беседах VK. Поддерживает шаблоны текста и снимки панелей.",
+    "description": "Receive firing and resolved Grafana alerts in VK direct messages and group chats, with custom message templates and panel screenshots.",
     "keywords": ["app", "alerting", "vk", "webhook"],
     "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
     "links": [{ "name": "Source", "url": "https://github.com/E-Bor/grafana-vk-alerts-plugin" }],

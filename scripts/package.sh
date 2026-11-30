@@ -15,7 +15,14 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 stage="$work/$id"
 mkdir -p "$stage/img" "$stage/docs"
-cp src/plugin.json .build/frontend/module.js src/README.md LICENSE "$stage/"
+cp src/plugin.json .build/frontend/module.js src/README.ru.md LICENSE "$stage/"
+# Grafana embeds the translation in one page, so omit the repository's relative language links.
+{
+    sed '/<!-- repository language links -->$/d' src/README.md
+    printf '\n<details>\n<summary>Russian</summary>\n\n'
+    sed '/<!-- repository language links -->$/d' src/README.ru.md
+    printf '\n</details>\n'
+} > "$stage/README.md"
 cp src/img/logo.svg "$stage/img/"
 cp docs/*.md "$stage/docs/"
 
