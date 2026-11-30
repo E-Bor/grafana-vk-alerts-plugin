@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { AppPluginMeta } from '@grafana/data';
 import { config, isFetchError } from '@grafana/runtime';
-import { Alert, Button, ClipboardButton, Field, FieldSet, Input, Stack } from '@grafana/ui';
+import { Alert, Button, ClipboardButton, Field, FieldSet, Input, Stack, Switch } from '@grafana/ui';
 
 import { post, saveSettings, type Settings } from './settings';
 type Notice = { severity: 'error' | 'success'; text: string };
@@ -14,6 +14,21 @@ function validPeer(value: string) {
   return BigInt.asIntN(64, id) === id;
 }
 
+function validImageBase(value: string) {
+  if (!value) {
+    return true;
+  }
+  try {
+    const url = new URL(value);
+    const local = url.hostname === 'localhost' || url.hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(url.hostname);
+    return (url.protocol === 'https:' || (url.protocol === 'http:' && local)) &&
+      Boolean(url.hostname) && !url.username && !url.password && !/[?#\\]/.test(value) &&
+      !/[\\%]/.test(decodeURIComponent(url.pathname));
+  } catch {
+    return false;
+  }
+}
+
 function errorText(err: unknown, fallback: string) {
   if (isFetchError<{ message?: string }>(err)) {
     return err.data?.message || (fallback + ' HTTP ' + err.status);
@@ -24,22 +39,30 @@ function errorText(err: unknown, fallback: string) {
 export function SettingsForm({ meta }: { meta: AppPluginMeta<Settings> }) {
   const [saved, setSaved] = useState({
     peerId: String(meta.jsonData?.peerId ?? ''),
+    imageBaseUrl: meta.jsonData?.imageBaseUrl ?? null,
     hasToken: Boolean(meta.secureJsonFields?.vkToken),
     hasSecret: Boolean(meta.secureJsonFields?.hmacSecret),
     enabled: Boolean(meta.enabled),
   });
   const [peer, setPeer] = useState(saved.peerId);
+  const [attachImages, setAttachImages] = useState(saved.imageBaseUrl !== '');
+  const [imageBase, setImageBase] = useState(saved.imageBaseUrl ?? '');
   const [token, setToken] = useState('');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState<'save' | 'test'>();
   const [notice, setNotice] = useState<Notice>();
 
   const api = 'api/plugins/' + meta.id;
-  const webhookUrl = new URL(api + '/resources/webhook', config.appUrl.replace(/\/?$/, '/')).href;
+  const grafanaRoot = config.appUrl.replace(/\/?$/, '/');
+  const webhookUrl = new URL(api + '/resources/webhook', grafanaRoot).href;
+  const grafanaImageBase = new URL('public/img/attachments/', grafanaRoot).href;
+  const canUseGrafanaImages = validImageBase(grafanaImageBase);
   const peerId = peer.trim();
   const valid = validPeer(peerId);
-  const changed = peerId !== saved.peerId || token !== '' || secret !== '' || !saved.enabled;
-  const complete = valid && (token.trim() !== '' || saved.hasToken) && (secret.trim() !== '' || saved.hasSecret);
+  const imageBaseUrl = attachImages ? (imageBase.trim() || null) : '';
+  const validBase = validImageBase(imageBaseUrl ?? '');
+  const changed = peerId !== saved.peerId || imageBaseUrl !== saved.imageBaseUrl || token !== '' || secret !== '' || !saved.enabled;
+  const complete = valid && validBase && (token.trim() !== '' || saved.hasToken) && (secret.trim() !== '' || saved.hasSecret);
   const canSave = complete && changed && !busy;
   const canTest = complete && !changed && !busy;
 
@@ -58,8 +81,10 @@ export function SettingsForm({ meta }: { meta: AppPluginMeta<Settings> }) {
       if (secret.trim()) {
         secureJsonData.hmacSecret = secret;
       }
-      await saveSettings(api, meta.pinned ?? false, { ...meta.jsonData, peerId }, secureJsonData);
-      setSaved({ peerId, hasToken: true, hasSecret: true, enabled: true });
+      const directory = imageBaseUrl ? new URL(imageBaseUrl).href : imageBaseUrl;
+      await saveSettings(api, meta.pinned ?? false, { ...meta.jsonData, peerId, imageBaseUrl: directory }, secureJsonData);
+      setImageBase(directory ?? '');
+      setSaved({ peerId, imageBaseUrl: directory, hasToken: true, hasSecret: true, enabled: true });
       setToken('');
       setSecret('');
       setNotice({ severity: 'success', text: 'Настройки сохранены.' });
@@ -109,6 +134,22 @@ export function SettingsForm({ meta }: { meta: AppPluginMeta<Settings> }) {
                 placeholder={saved.hasSecret ? 'Сохранён. Введите новый для замены.' : 'Вставьте общий секрет'}
                 onChange={(e) => setSecret(e.currentTarget.value)} required={!saved.hasSecret} />
             </Field>
+            <Field label="Прикладывать фото к алёртам" htmlFor="vk-attach-images">
+              <Switch id="vk-attach-images" value={attachImages} onChange={(e) => setAttachImages(e.currentTarget.checked)} />
+            </Field>
+            {attachImages && (
+              <Field label="Адрес хранилища изображений" htmlFor="vk-image-base"
+                description={<>
+                  {canUseGrafanaImages
+                    ? 'Оставьте поле пустым, чтобы использовать каталог скриншотов этой Grafana.'
+                    : 'Для вложений укажите каталог с HTTPS или настройте HTTPS для корневого адреса Grafana.'}
+                  {' '}Для внешнего хранилища возьмите ссылку на готовый снимок из уведомления (поле <code>alerts[].imageURL</code> в Webhook) и уберите имя файла и параметры ссылки.
+                </>}
+                invalid={!validBase} error={!validBase ? 'Укажите HTTPS-адрес каталога без логина, параметров и фрагмента. Для localhost доступен HTTP.' : undefined}>
+                <Input id="vk-image-base" type="url" placeholder={canUseGrafanaImages ? grafanaImageBase : 'https://images.example.org/grafana/'}
+                  value={imageBase} onChange={(e) => setImageBase(e.currentTarget.value)} />
+              </Field>
+            )}
             <Stack gap={1} wrap="wrap">
               <Button type="submit" disabled={!canSave}>
                 {busy === 'save' ? 'Сохранение…' : saved.enabled ? 'Сохранить' : 'Включить и сохранить'}

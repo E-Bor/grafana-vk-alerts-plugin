@@ -20,19 +20,23 @@ var (
 	errSecretsPending                              = errors.New("Grafana обновляет ключи доступа VK Alerts.")
 )
 
+const requestTimeout = 3 * time.Second
+
 type App struct {
-	http *http.Client
+	http       *http.Client
+	imageSlots chan struct{}
 }
 
 type destination struct {
-	vk         vkClient
-	hmacSecret string
-	revision   string
+	imageBaseURL string
+	vk           vkClient
+	hmacSecret   string
+	revision     string
 }
 
 func New() *App {
-	return &App{http: &http.Client{
-		Timeout: 3 * time.Second,
+	return &App{imageSlots: make(chan struct{}, 4), http: &http.Client{
+		Timeout: requestTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
@@ -41,9 +45,11 @@ func New() *App {
 
 // Read Grafana's organization-scoped snapshot on every call. Distinct settings
 // updates can carry the same Updated timestamp, including secret rotations.
-func (a *App) destination(settings *backend.AppInstanceSettings) (destination, error) {
+func (a *App) destination(pc backend.PluginContext) (destination, error) {
+	settings := pc.AppInstanceSettings
 	var config struct {
 		PeerID         json.Number `json:"peerId"`
+		ImageBaseURL   *string     `json:"imageBaseUrl"`
 		SecretRevision string      `json:"secretRevision"`
 	}
 	if settings == nil || json.Unmarshal(settings.JSONData, &config) != nil {
@@ -60,11 +66,12 @@ func (a *App) destination(settings *backend.AppInstanceSettings) (destination, e
 	}
 	return destination{
 		vk: vkClient{http: a.http, token: token, peerID: peerID}, hmacSecret: secret, revision: config.SecretRevision,
+		imageBaseURL: imageDirectory(config.ImageBaseURL, pc.GrafanaConfig),
 	}, nil
 }
 
 func (a *App) CheckHealth(_ context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
-	dest, err := a.destination(req.PluginContext.AppInstanceSettings)
+	dest, err := a.destination(req.PluginContext)
 	if err != nil {
 		result := &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: err.Error()}
 		if err == errSecretsPending {
@@ -88,12 +95,12 @@ func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest
 	case path == "test" && (req.PluginContext.User == nil || req.PluginContext.User.Role != "Admin"):
 		return sender.Send(reply(http.StatusForbidden, "Для тестовой отправки нужны права администратора организации."))
 	}
-	dest, err := a.destination(req.PluginContext.AppInstanceSettings)
+	dest, err := a.destination(req.PluginContext)
 	if err != nil {
 		return sender.Send(reply(http.StatusServiceUnavailable, err.Error()))
 	}
 
-	var message string
+	var message, attachment string
 	var id int32
 	if path == "webhook" {
 		if len(req.Body) > 1<<20 {
@@ -111,13 +118,14 @@ func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest
 			return sender.Send(reply(http.StatusForbidden, "Webhook и плагин должны принадлежать одной организации Grafana."))
 		}
 		message, id = payload.format(), randomID(digest)
+		attachment = a.screenshot(ctx, &dest, payload.Alerts, req.PluginContext.OrgID)
 	} else {
 		var seed [4]byte
 		rand.Read(seed[:])
 		message, id = "Тест VK Alerts. Grafana может отправлять сообщения в этот диалог.", randomID(seed[:])
 	}
 
-	if failure := dest.vk.send(ctx, message, id); failure != nil {
+	if failure := dest.vk.send(ctx, message, id, attachment); failure != nil {
 		backend.Logger.Warn("VK delivery failed", "orgId", req.PluginContext.OrgID, "reason", failure.message)
 		status := http.StatusUnprocessableEntity
 		if failure.temporary {

@@ -57,6 +57,7 @@ type alert struct {
 	Labels       map[string]string `json:"labels"`
 	Annotations  map[string]string `json:"annotations"`
 	GeneratorURL string            `json:"generatorURL"`
+	ImageURL     string            `json:"imageURL"`
 }
 
 func (n notification) valid() bool {

@@ -2,7 +2,7 @@ import type { AppPluginMeta } from '@grafana/data';
 import { getBackendSrv, isFetchError } from '@grafana/runtime';
 import { lastValueFrom } from 'rxjs';
 
-export type Settings = { peerId?: string | number; secretRevision?: string };
+export type Settings = { peerId?: string | number; imageBaseUrl?: string | null; secretRevision?: string };
 const quiet = { showErrorAlert: false, showSuccessAlert: false };
 
 export function post(url: string, data?: unknown) {

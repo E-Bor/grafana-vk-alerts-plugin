@@ -75,7 +75,7 @@ func TestSignedWebhookRetriesWithSameID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var ids []string
 		app := setup(t, func(req *http.Request) (*http.Response, error) {
-			if req.Method != "POST" || req.URL.String() != vkEndpoint || req.FormValue("access_token") != testToken ||
+			if req.Method != "POST" || req.URL.String() != vkAPIBase+"messages.send" || req.FormValue("access_token") != testToken ||
 				req.FormValue("peer_ids") != "2000000001" || !strings.Contains(req.FormValue("message"), "Восстановление · Диск") {
 				t.Fatal("incorrect VK request")
 			}
@@ -186,8 +186,8 @@ func TestCancellationEndsRetries(t *testing.T) {
 		cancel()
 		return nil, context.Canceled
 	})
-	dest, _ := app.destination(testSettings())
-	if f := dest.vk.send(ctx, "test", 1); f == nil || !f.temporary || attempts != 1 {
+	dest, _ := app.destination(backend.PluginContext{AppInstanceSettings: testSettings()})
+	if f := dest.vk.send(ctx, "test", 1, ""); f == nil || !f.temporary || attempts != 1 {
 		t.Fatalf("cancelled delivery: %+v, attempts %d", f, attempts)
 	}
 }

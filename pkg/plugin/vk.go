@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -11,10 +12,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
 )
 
 const (
-	vkEndpoint      = "https://api.vk.com/method/messages.send"
+	vkAPIBase       = "https://api.vk.com/method/"
+	vkResponseLimit = 64 << 10
 	deliveryTimeout = 10 * time.Second
 	maxAttempts     = 3
 )
@@ -29,24 +33,31 @@ type vkClient struct {
 type vkFailure struct {
 	message    string
 	temporary  bool
+	rejected   bool
 	retryAfter time.Duration
 }
 
-func (v *vkClient) send(ctx context.Context, message string, id int32) *vkFailure {
+func (v *vkClient) send(ctx context.Context, message string, id int32, attachment string) *vkFailure {
 	ctx, cancel := context.WithTimeout(ctx, deliveryTimeout)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
 	form := url.Values{
-		"v":                {"5.199"},
-		"access_token":     {v.token},
 		"peer_ids":         {strconv.FormatInt(v.peerID, 10)},
 		"random_id":        {strconv.FormatInt(int64(id), 10)},
 		"message":          {message},
 		"disable_mentions": {"1"},
-	}.Encode()
+	}
+	if attachment != "" {
+		form.Set("attachment", attachment)
+	}
 
 	for attempt := 1; ; attempt++ {
 		failure := v.attempt(ctx, form)
+		if failure != nil && failure.rejected && form.Has("attachment") && ctx.Err() == nil {
+			backend.Logger.Warn("VK screenshot skipped", "reason", failure.message)
+			form.Del("attachment")
+			failure = v.attempt(ctx, form)
+		}
 		if failure == nil || !failure.temporary || attempt == maxAttempts || ctx.Err() != nil {
 			return failure
 		}
@@ -63,8 +74,10 @@ func (v *vkClient) send(ctx context.Context, message string, id int32) *vkFailur
 	}
 }
 
-func (v *vkClient) attempt(ctx context.Context, form string) *vkFailure {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, vkEndpoint, strings.NewReader(form))
+func (v *vkClient) method(ctx context.Context, name string, form url.Values, response any) *vkFailure {
+	form.Set("v", "5.199")
+	form.Set("access_token", v.token)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, vkAPIBase+name, strings.NewReader(form.Encode()))
 	if err != nil {
 		return &vkFailure{message: "Не удалось создать запрос VK."}
 	}
@@ -81,39 +94,42 @@ func (v *vkClient) attempt(ctx context.Context, form string) *vkFailure {
 			retryAfter: retryAfter(resp.Header.Get("Retry-After")),
 		}
 	}
-	const limit = 64 << 10
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || len(body) > limit {
-		return &vkFailure{message: "Не удалось прочитать подтверждение VK.", temporary: true}
-	}
-	return v.checkResponse(body)
-}
-
-func (v *vkClient) checkResponse(body []byte) *vkFailure {
-	var result struct {
+	var envelope struct {
 		Error *struct {
 			Code int `json:"error_code"`
 		} `json:"error"`
-		Response []struct {
-			PeerID                int64 `json:"peer_id"`
-			MessageID             int64 `json:"message_id"`
-			ConversationMessageID int64 `json:"conversation_message_id"`
-			Error                 *struct {
-				Code int `json:"code"`
-			} `json:"error"`
-		} `json:"response"`
+		Response json.RawMessage `json:"response"`
+	}
+	body, err := readBounded(resp.Body, vkResponseLimit)
+	if err != nil || json.Unmarshal(body, &envelope) != nil {
+		return &vkFailure{message: "Не удалось прочитать ответ VK.", temporary: true}
+	}
+	if envelope.Error != nil {
+		return vkAPIError(envelope.Error.Code)
+	}
+	if err := json.Unmarshal(envelope.Response, response); err != nil {
+		return &vkFailure{message: "VK API вернул неполный ответ.", temporary: true}
+	}
+	return nil
+}
+
+func (v *vkClient) attempt(ctx context.Context, form url.Values) *vkFailure {
+	var receipts []struct {
+		PeerID                int64 `json:"peer_id"`
+		MessageID             int64 `json:"message_id"`
+		ConversationMessageID int64 `json:"conversation_message_id"`
+		Error                 *struct {
+			Code int `json:"code"`
+		} `json:"error"`
+	}
+	if failure := v.method(ctx, "messages.send", form, &receipts); failure != nil {
+		return failure
 	}
 	unconfirmed := &vkFailure{message: "VK не подтвердил доставку в настроенный диалог.", temporary: true}
-	if err := json.Unmarshal(body, &result); err != nil {
+	if len(receipts) != 1 || receipts[0].PeerID != v.peerID {
 		return unconfirmed
 	}
-	if result.Error != nil {
-		return vkAPIError(result.Error.Code)
-	}
-	if len(result.Response) != 1 || result.Response[0].PeerID != v.peerID {
-		return unconfirmed
-	}
-	receipt := result.Response[0]
+	receipt := receipts[0]
 	if receipt.Error != nil {
 		return vkAPIError(receipt.Error.Code)
 	}
@@ -133,7 +149,15 @@ func vkAPIError(code int) *vkFailure {
 	case 15, 900, 901, 902, 917:
 		message += " Проверьте peer_id и разрешение сообщества писать в этот диалог."
 	}
-	return &vkFailure{message: message}
+	return &vkFailure{message: message, rejected: true}
+}
+
+func readBounded(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if int64(len(data)) > limit {
+		return nil, errors.New("response exceeds the size limit")
+	}
+	return data, err
 }
 
 func retryAfter(value string) time.Duration {
