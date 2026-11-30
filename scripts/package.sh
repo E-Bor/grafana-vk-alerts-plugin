@@ -15,7 +15,7 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 stage="$work/$id"
 mkdir -p "$stage/img" "$stage/docs"
-cp src/plugin.json .build/frontend/module.js README.md LICENSE "$stage/"
+cp src/plugin.json .build/frontend/module.js src/README.md LICENSE "$stage/"
 cp src/img/logo.svg "$stage/img/"
 cp docs/*.md "$stage/docs/"
 

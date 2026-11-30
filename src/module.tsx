@@ -1,6 +1,6 @@
 import { AppPlugin } from '@grafana/data';
-import { PluginPage } from '@grafana/runtime';
 
+import { Overview } from './Overview';
 import { SettingsForm } from './SettingsForm';
 import type { Settings } from './settings';
 
@@ -11,8 +11,4 @@ export const plugin = new AppPlugin<Settings>()
     icon: 'cog',
     body: ({ plugin }) => <SettingsForm meta={plugin.meta} />,
   })
-  .setRootPage(({ meta }) => (
-    <PluginPage>
-      <SettingsForm meta={meta} />
-    </PluginPage>
-  ));
+  .setRootPage(Overview);

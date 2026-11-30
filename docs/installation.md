@@ -9,7 +9,7 @@
 1. Распакуйте архив в каталог из настройки Grafana `paths.plugins`. В стандартной пакетной установке путь к нему — `/var/lib/grafana/plugins`.
 
    ```sh
-   sudo unzip artifacts/ebor-vkalerts-app-0.3.0.zip -d /var/lib/grafana/plugins
+   sudo unzip artifacts/ebor-vkalerts-app-0.3.1.zip -d /var/lib/grafana/plugins
    ```
 
 2. Локальная сборка выпускает неподписанный архив. В секции `[plugins]` файла `/etc/grafana/grafana.ini` добавьте ID плагина к списку разрешённых. Если там уже есть другие ID, сохраните их через запятую.
@@ -38,6 +38,8 @@ services:
 
 Примените изменения через `docker compose up -d grafana`. При нескольких репликах установите ту же версию на каждую из них. В URL точки контакта укажите адрес Grafana, доступный из контейнера, с учётом подкаталога и настроек обратного прокси. Для обращения к VK серверу нужен исходящий HTTPS-доступ к `api.vk.com`. Для фотографий также нужен доступ к вашему каталогу изображений и выданному VK серверу загрузки. [Настройка скриншотов](images.md)
 
+Если в Grafana 12.4.0 вкладка **Overview** показывает заглушку для локального плагина, откройте **More apps → VK Alerts**. Главная страница приложения загружает тот же обзор с вашего сервера. Ссылка **Открыть настройки VK Alerts** ведёт к полям подключения.
+
 ## Как найти peer_id
 
 Отправьте сообщение в нужный диалог после того, как сообщество получило к нему доступ. Вызовите `messages.getConversations` с ключом **этого сообщества**. Найдите беседу по `chat_settings.title` и скопируйте `conversation.peer.id`. Номер беседы, видимый в аккаунте участника, может отличаться.
@@ -53,4 +55,4 @@ printf '%s' "$vk_token" | curl -sS https://api.vk.com/method/messages.getConvers
 unset vk_token
 ```
 
-После выбора диалога подключите точку контакта. [Настройка VK Alerts](../README.md) · [Схема методов VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)
+После выбора диалога откройте вкладку **Настройки** в VK Alerts. Рядом с URL Webhook указаны поля точки контакта. [Схема методов VK](https://github.com/VKCOM/vk-api-schema/blob/master/messages/methods.json)

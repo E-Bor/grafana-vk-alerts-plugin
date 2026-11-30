@@ -7,7 +7,7 @@ make test
 make build
 ```
 
-`make test` проверяет типы TypeScript и запускает тесты Go. `make build` устанавливает зафиксированные npm-зависимости, собирает модуль интерфейса и серверные бинарники. По умолчанию один ZIP содержит **Linux amd64 и arm64**. Результат для версии 0.3.0 — `artifacts/ebor-vkalerts-app-0.3.0.zip`. Внутри ZIP один каталог с ID плагина. Скрипт собирает его во временной папке, назначает права на исполнение и проверяет целостность ZIP перед заменой предыдущего архива. [Формат пакета Grafana](https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin)
+`make test` проверяет типы TypeScript и запускает тесты Go. `make build` устанавливает зафиксированные npm-зависимости, собирает модуль интерфейса и серверные бинарники. По умолчанию один ZIP содержит **Linux amd64 и arm64**. Результат для версии 0.3.1 — `artifacts/ebor-vkalerts-app-0.3.1.zip`. Внутри ZIP один каталог с ID плагина. Скрипт собирает его во временной папке, назначает права на исполнение и проверяет целостность ZIP перед заменой предыдущего архива. [Формат пакета Grafana](https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin)
 
 Чтобы собрать собственный набор бинарников, укажите платформы через пробел. Выбор действует только на текущий запуск и заменяет ZIP той же версии.
 
@@ -21,7 +21,8 @@ make build PLATFORMS="linux/amd64 darwin/arm64 windows/amd64"
 
 | Путь | Ответственность |
 | --- | --- |
-| `src/module.tsx`, `src/SettingsForm.tsx`, `src/settings.ts` | Регистрация App Plugin, экран настроек и сохранение конфигурации |
+| `src/module.tsx`, `src/SettingsForm.tsx`, `src/WebhookGuide.tsx`, `src/settings.ts` | Регистрация App Plugin, поля настроек, инструкция по Webhook и сохранение конфигурации |
+| `src/README.md`, `src/Overview.tsx` | Текст обзора в установочном ZIP и на главной странице приложения. Каталог Grafana читает этот текст из корневого README архива. |
 | `src/plugin.json` | Идентификатор, минимальная версия Grafana и имя исполняемого файла |
 | `pkg/main.go` | Запуск через официальный Grafana Plugin SDK |
 | `pkg/plugin/` | Настройки организации, обработка Webhook, отправка в VK и тесты |

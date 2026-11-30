@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import type { AppPluginMeta } from '@grafana/data';
 import { config, isFetchError } from '@grafana/runtime';
-import { Alert, Button, ClipboardButton, Field, FieldSet, Input, Stack, Switch } from '@grafana/ui';
+import { Alert, Button, Field, FieldSet, Input, Stack, Switch, TextLink } from '@grafana/ui';
 
 import { post, saveSettings, type Settings } from './settings';
+import { WebhookGuide } from './WebhookGuide';
+
 type Notice = { severity: 'error' | 'success'; text: string };
 
 function validPeer(value: string) {
@@ -120,21 +122,31 @@ export function SettingsForm({ meta }: { meta: AppPluginMeta<Settings> }) {
       <Stack direction="column" gap={3}>
         <form onSubmit={save} onChange={() => setNotice(undefined)}>
           <FieldSet label="Диалог ВКонтакте" disabled={Boolean(busy)}>
-            <Field label="ID диалога (peer_id)" description="Для беседы укажите её peer_id со стороны сообщества."
+            <Field label="ID диалога (peer_id)" htmlFor="vk-peer"
+              description={<>
+                Для личного диалога укажите числовой ID пользователя. Для беседы пригласите сообщество в чат и возьмите
+                {' '}<code>conversation.peer.id</code> из ответа <TextLink external href="https://dev.vk.com/ru/method/messages.getConversations">messages.getConversations</TextLink> с ключом сообщества.
+              </>}
               invalid={peer !== '' && !valid} error={peer !== '' && !valid ? 'Введите ненулевой целый ID.' : undefined}>
               <Input id="vk-peer" placeholder="2000000001" value={peer} onChange={(e) => setPeer(e.currentTarget.value)} required />
             </Field>
-            <Field label="Токен сообщества VK" description="Ключ доступа сообщества с правом «Сообщения».">
+            <Field label="Токен сообщества VK" htmlFor="vk-token"
+              description="В сообществе VK откройте Управление → Работа с API → Ключи доступа. Создайте ключ с правом «Сообщения». Для вложений добавьте «Фотографии». Вставьте ключ сюда.">
               <Input id="vk-token" type="password" autoComplete="new-password" value={token}
                 placeholder={saved.hasToken ? 'Сохранён. Введите новый для замены.' : 'Вставьте токен сообщества'}
                 onChange={(e) => setToken(e.currentTarget.value)} required={!saved.hasToken} />
             </Field>
-            <Field label="Секрет подписи Webhook" description="Создайте случайный ключ в менеджере паролей. Тот же ключ понадобится в HMAC Secret точки контакта.">
+            <Field label="Секрет подписи Webhook" htmlFor="vk-secret"
+              description="Сгенерируйте случайный секрет в менеджере паролей. Вставьте его сюда и в HMAC Signature → Secret вашей точки контакта.">
               <Input id="vk-secret" type="password" autoComplete="new-password" value={secret}
                 placeholder={saved.hasSecret ? 'Сохранён. Введите новый для замены.' : 'Вставьте общий секрет'}
                 onChange={(e) => setSecret(e.currentTarget.value)} required={!saved.hasSecret} />
             </Field>
-            <Field label="Прикладывать фото к алёртам" htmlFor="vk-attach-images">
+            <Field label="Прикладывать фото к алёртам" htmlFor="vk-attach-images"
+              description={<>
+                Для автоматического снимка включите <TextLink external href="https://grafana.com/docs/grafana/latest/alerting/configure-notifications/template-notifications/images-in-notifications/">скриншоты в Grafana</TextLink> и
+                привяжите правило к панели через <strong>Link dashboard and panel</strong>.
+              </>}>
               <Switch id="vk-attach-images" value={attachImages} onChange={(e) => setAttachImages(e.currentTarget.checked)} />
             </Field>
             {attachImages && (
@@ -143,7 +155,7 @@ export function SettingsForm({ meta }: { meta: AppPluginMeta<Settings> }) {
                   {canUseGrafanaImages
                     ? 'Оставьте поле пустым, чтобы использовать каталог скриншотов этой Grafana.'
                     : 'Для вложений укажите каталог с HTTPS или настройте HTTPS для корневого адреса Grafana.'}
-                  {' '}Для внешнего хранилища возьмите ссылку на готовый снимок из уведомления (поле <code>alerts[].imageURL</code> в Webhook) и уберите имя файла и параметры ссылки.
+                  {' '}Для внешнего хранилища скопируйте каталог из <code>alerts[].imageURL</code> в Webhook, убрав имя файла и параметры ссылки.
                 </>}
                 invalid={!validBase} error={!validBase ? 'Укажите HTTPS-адрес каталога без логина, параметров и фрагмента. Для localhost доступен HTTP.' : undefined}>
                 <Input id="vk-image-base" type="url" placeholder={canUseGrafanaImages ? grafanaImageBase : 'https://images.example.org/grafana/'}
@@ -155,20 +167,13 @@ export function SettingsForm({ meta }: { meta: AppPluginMeta<Settings> }) {
                 {busy === 'save' ? 'Сохранение…' : saved.enabled ? 'Сохранить' : 'Включить и сохранить'}
               </Button>
               <Button type="button" variant="secondary" disabled={!canTest} onClick={sendTest}>
-                {busy === 'test' ? 'Отправка…' : 'Отправить тест в VK'}
+                {busy === 'test' ? 'Отправка…' : 'Отправить тестовый текст в VK'}
               </Button>
             </Stack>
           </FieldSet>
         </form>
         {notice && <Alert severity={notice.severity} title={notice.text} />}
-        <FieldSet label="Точка контакта Grafana">
-          <Field label="URL для Webhook" description="Выберите POST. Если Grafana работает за прокси, используйте адрес, доступный с её сервера.">
-            <Input id="vk-webhook" value={webhookUrl} readOnly onFocus={(event) => event.currentTarget.select()} />
-          </Field>
-          <ClipboardButton type="button" variant="secondary" getText={() => webhookUrl}>Скопировать URL</ClipboardButton>
-          <p>В поле Authentication Header Credentials вставьте токен сервисного аккаунта Grafana с ролью Viewer. Схема авторизации — Bearer.</p>
-          <p>В HMAC Signature укажите общий секрет. Оставьте стандартное имя заголовка подписи и задайте Timestamp Header <code>X-Grafana-Alerting-Timestamp</code>.</p>
-        </FieldSet>
+        <WebhookGuide webhookUrl={webhookUrl} />
       </Stack>
     </div>
   );
